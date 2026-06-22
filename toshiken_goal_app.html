@@ -265,9 +265,6 @@
   <button class="nb" onclick="go('projects')" id="nb-projects">
     <i class="ti ti-chart-bar"></i><span>目標</span>
   </button>
-  <button class="nb" onclick="go('reflect')" id="nb-reflect">
-    <i class="ti ti-notes"></i><span>振り返り</span>
-  </button>
   <button class="nb" onclick="go('study')" id="nb-study">
     <i class="ti ti-school"></i><span>勉強</span>
   </button>
@@ -343,19 +340,6 @@
     </div>
   </div>
 
-  <!-- 振り返り -->
-  <div class="sc" id="sc-reflect">
-    <div class="card">
-      <div class="clabel">週次振り返り</div>
-      <div id="reflect-form"></div>
-      <button class="primary" style="width:100%;margin-top:12px;padding:10px;" onclick="saveReflect()">保存する</button>
-    </div>
-    <div class="card">
-      <div class="clabel">過去の振り返り</div>
-      <div id="reflect-history"></div>
-    </div>
-  </div>
-
   <!-- 勉強ログ -->
   <div class="sc" id="sc-study">
     <div class="card">
@@ -412,21 +396,17 @@
 
   <!-- AI相談 -->
   <div class="sc" id="sc-ai">
-    <div class="card" style="padding:13px;">
-      <div class="ai-msgs" id="ai-chat"></div>
-      <div class="airow">
-        <textarea id="ai-in" placeholder="例：今週のタスクを提案して" oninput="autoH(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();doAI();}"></textarea>
-        <button onclick="doAI()"><i class="ti ti-arrow-right"></i></button>
+    <div class="card">
+      <div class="clabel">AI相談の使い方</div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.8;margin-bottom:12px;">
+        下のボタンで相談内容をコピーして、Claude.aiに貼り付けて使ってな。プロジェクトの進捗や試験日も自動で入るで。
       </div>
+      <div style="display:flex;flex-direction:column;gap:8px;" id="ai-btn-list"></div>
     </div>
-    <div class="qbtns">
-      <button onclick="q('今週やるべき3つのタスクを提案して')">今週のタスク提案 ↗</button>
-      <button onclick="q('修理マニュアルが遅れています。リカバリープランは？')">マニュアル遅延 ↗</button>
-      <button onclick="q('運行管理者試験まで残り日数で合格できるか診断して')">試験診断 ↗</button>
-      <button onclick="q('全プロジェクトの優先順位を見直してほしい')">優先度見直し ↗</button>
-    </div>
-    <div style="text-align:center;margin-top:10px;">
-      <button onclick="clearAIHistory()" style="font-size:11px;padding:5px 10px;color:var(--text2);">会話をリセット</button>
+    <div class="card">
+      <div class="clabel">自分で相談内容を作る</div>
+      <textarea id="custom-ai-text" style="height:80px;" placeholder="例：今週のタスクを提案して"></textarea>
+      <button class="primary" style="width:100%;margin-top:8px;padding:10px;" onclick="copyCustom()">コピーしてClaudeで開く</button>
     </div>
   </div>
 </div>
@@ -472,13 +452,7 @@ var API_KEY = ''; // ← ここにAnthropicのAPIキーを入れてください
 var editProjId = null;
 
 var DEF = {
-  tasks:[
-    {id:1,text:'修理ミスの原因を現場社員にヒアリングする',done:false,today:true,badge:'マニュアル',bc:'ba'},
-    {id:2,text:'リース管理のオンライン化の要件を1枚紙にまとめる',done:false,today:true,badge:'リース',bc:'bg'},
-    {id:3,text:'運行管理者：改善基準告示を1章読む',done:false,today:true,badge:'資格',bc:'br'},
-    {id:4,text:'請求書フローの現状確認',done:false,today:false,badge:'経理',bc:'bgr'},
-    {id:5,text:'勤怠アプリの最終確認を社員と一緒にやる',done:false,today:false,badge:'勤怠',bc:'bb'},
-  ],
+  tasks:[],
   projects:[
     {id:1,name:'修理ミス削減・修理マニュアル完成',type:'company',deadline:'2026-08-31',pct:0,badge:'ba'},
     {id:2,name:'リース管理オンライン化',type:'company',deadline:'2026-09-30',pct:0,badge:'bg'},
@@ -517,6 +491,7 @@ function go(id){
   document.getElementById('sc-'+id).classList.add('on');
   document.getElementById('nb-'+id).classList.add('on');
   if(id==='study') renderStudy();
+  else if(id==='ai') renderAIButtons();
   else render();
 }
 
@@ -768,68 +743,63 @@ function autoH(el){
   el.style.height=Math.min(el.scrollHeight,100)+'px';
 }
 
-function buildContext(){
+function buildPrompt(question){
   var proj=S.projects.map(function(p){
     var d=daysUntil(p.deadline);
     return p.name+'（進捗'+p.pct+'%・残り'+(d!==null?d+'日':'不明')+'）';
   }).join('、');
-  return 'あなたはトシケン・サービス（建設機械アタッチメント修理・リース、従業員10名以下）のDX・HR担当チャッピーの専属AIアシスタントです。現在の目標：'+proj+'。1日最大5タスク、同時進行3プロジェクトまでのルールがあります。関西弁で親しみやすく、具体的かつ簡潔に（200〜300文字）答えてください。';
+  var tasks=S.tasks.filter(function(t){return t.today&&!t.done;}).map(function(t){return t.text;}).join('、')||'なし';
+  return '【私について】\nトシケン・サービス（建設機械アタッチメント修理・リース、従業員10名以下）のDX・HR担当チャッピーです。\n\n【現在のプロジェクト】\n'+proj+'\n\n【今日の残タスク】\n'+tasks+'\n\n【質問】\n'+question;
 }
 
-function addAIMsg(text,who){
-  var chat=document.getElementById('ai-chat');
-  var d=document.createElement('div');
-  d.className='amsg '+(who==='ai'?'ai':'me');
-  d.textContent=text;
-  chat.appendChild(d);
-  chat.scrollTop=chat.scrollHeight;
-  return d;
+var AI_QUESTIONS=[
+  {label:'今日のタスクを提案して',q:'今日やるべき3つのタスクを提案して。プロジェクトの優先順位と試験日も考慮してね。'},
+  {label:'今週のタスクを提案して',q:'今週やるべきことを3つ提案して。'},
+  {label:'修理ミス削減の対策を教えて',q:'修理ミスを減らすために今すぐできることを具体的に教えて。'},
+  {label:'スケジュールのズレを診断して',q:'全プロジェクトの進捗と残り日数を見て、遅れているものとリカバリープランを教えて。'},
+  {label:'試験合格できるか診断して',q:'運行管理者試験（9月6日）と日本語教員試験（11月8日）、今の勉強ペースで合格できるか診断して。'},
+];
+
+function renderAIButtons(){
+  var list=document.getElementById('ai-btn-list');
+  if(!list) return;
+  list.innerHTML=AI_QUESTIONS.map(function(item,i){
+    return '<button onclick="copyAndOpen('+i+')" style="width:100%;text-align:left;padding:11px 14px;font-size:13px;display:flex;justify-content:space-between;align-items:center;">'+item.label+'<span style="font-size:11px;color:var(--text2);">コピー→Claude ↗</span></button>';
+  }).join('');
 }
 
-function doAI(){
-  var inp=document.getElementById('ai-in');
-  var txt=inp.value.trim();
-  if(!txt) return;
-  inp.value=''; inp.style.height='40px';
-  addAIMsg(txt,'me');
-  var typing=addAIMsg('考えてます…','ai');
-  if(!S.aiHistory) S.aiHistory=[];
-  S.aiHistory.push({role:'user',content:txt});
+function copyText(text, cb){
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(text).then(cb).catch(function(){
+      var ta=document.createElement('textarea');
+      ta.value=text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta); cb();
+    });
+  } else {
+    var ta=document.createElement('textarea');
+    ta.value=text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta); cb();
+  }
+}
 
-  var headers={'Content-Type':'application/json'};
-  if(API_KEY) headers['x-api-key']=API_KEY;
-
-  fetch('https://api.anthropic.com/v1/messages',{
-    method:'POST',
-    headers:headers,
-    body:JSON.stringify({
-      model:'claude-sonnet-4-6',
-      max_tokens:600,
-      system:buildContext(),
-      messages:S.aiHistory.slice(-10),
-    })
-  }).then(function(r){return r.json();}).then(function(d){
-    var reply=d.content&&d.content[0]?d.content[0].text:'エラーが発生しました。';
-    typing.textContent=reply;
-    S.aiHistory.push({role:'assistant',content:reply});
-    save();
-  }).catch(function(){
-    typing.textContent='通信エラーが発生しました。もう一度試してください。';
+function copyAndOpen(i){
+  var text=buildPrompt(AI_QUESTIONS[i].q);
+  copyText(text,function(){
+    showToast('コピーしました！Claudeに貼り付けてね');
+    setTimeout(function(){ window.open('https://claude.ai','_blank'); },800);
   });
 }
 
-function q(text){
-  document.getElementById('ai-in').value=text;
-  doAI();
+function copyCustom(){
+  var txt=document.getElementById('custom-ai-text').value.trim();
+  if(!txt){showToast('相談内容を入力してね');return;}
+  copyText(buildPrompt(txt),function(){
+    showToast('コピーしました！Claudeに貼り付けてね');
+    setTimeout(function(){ window.open('https://claude.ai','_blank'); },800);
+  });
 }
 
-function aiScheduleSync(){
-  var proj=S.projects.map(function(p){
-    var d=daysUntil(p.deadline);
-    return p.name+'（進捗'+p.pct+'%・残り'+(d!==null?d+'日':'不明')+'）';
-  }).join('、');
-  q('全プロジェクトのスケジュールと進捗のズレを診断してください。'+proj+'。遅れているものを特定し、優先度の見直しと具体的なリカバリープランを提案してください。');
-}
+function aiScheduleSync(){ copyAndOpen(3); }
 
 function saveStudyGoal(){
   var u=document.getElementById('goal-unko');
@@ -847,51 +817,31 @@ function addStudyLog(){
   if(!mins||mins<=0){showToast('時間を入力してください');return;}
   if(!content){showToast('勉強内容を入力してください');return;}
   if(!S.studyLogs) S.studyLogs=[];
-  S.studyLogs.push({
-    id:Date.now(),
-    subject:subj,
-    minutes:mins,
-    content:content,
-    date:new Date().toLocaleDateString('ja-JP'),
-  });
+  S.studyLogs.push({id:Date.now(),subject:subj,minutes:mins,content:content,date:new Date().toLocaleDateString('ja-JP')});
   document.getElementById('log-minutes').value='';
   document.getElementById('log-content').value='';
-  save(); renderStudy();
-  showToast('記録しました！');
+  save(); renderStudy(); showToast('記録しました！');
 }
 
 function renderStudy(){
   if(!S.studyGoals) S.studyGoals={unko:30,nihongo:45};
   if(!S.studyLogs) S.studyLogs=[];
-
   var gu=document.getElementById('goal-unko');
   var gn=document.getElementById('goal-nihongo');
   if(gu&&!gu.value&&S.studyGoals.unko) gu.value=S.studyGoals.unko;
   if(gn&&!gn.value&&S.studyGoals.nihongo) gn.value=S.studyGoals.nihongo;
-
   var totalUnko=S.studyLogs.filter(function(l){return l.subject==='unko';}).reduce(function(s,l){return s+l.minutes;},0);
   var totalNihongo=S.studyLogs.filter(function(l){return l.subject==='nihongo';}).reduce(function(s,l){return s+l.minutes;},0);
-
-  var tu=document.getElementById('total-unko');
-  var tn=document.getElementById('total-nihongo');
-  if(tu) tu.textContent=totalUnko+'分';
-  if(tn) tn.textContent=totalNihongo+'分';
-
+  var tu=document.getElementById('total-unko'); if(tu) tu.textContent=totalUnko+'分';
+  var tn=document.getElementById('total-nihongo'); if(tn) tn.textContent=totalNihongo+'分';
   var daysToUnko=daysUntil('2026-09-06')||1;
   var daysToNihongo=daysUntil('2026-11-08')||1;
   var goalUnko=(S.studyGoals.unko||30)*daysToUnko;
   var goalNihongo=(S.studyGoals.nihongo||45)*daysToNihongo;
-
-  var pfU=document.getElementById('pf-unko');
-  var pfN=document.getElementById('pf-nihongo');
-  if(pfU) pfU.style.width=Math.min(100,Math.round(totalUnko/goalUnko*100))+'%';
-  if(pfN) pfN.style.width=Math.min(100,Math.round(totalNihongo/goalNihongo*100))+'%';
-
-  var glU=document.getElementById('goal-label-unko');
-  var glN=document.getElementById('goal-label-nihongo');
-  if(glU) glU.textContent='目標累計 '+goalUnko+'分（残り'+daysToUnko+'日×'+(S.studyGoals.unko||30)+'分）';
-  if(glN) glN.textContent='目標累計 '+goalNihongo+'分（残り'+daysToNihongo+'日×'+(S.studyGoals.nihongo||45)+'分）';
-
+  var pfU=document.getElementById('pf-unko'); if(pfU) pfU.style.width=Math.min(100,Math.round(totalUnko/goalUnko*100))+'%';
+  var pfN=document.getElementById('pf-nihongo'); if(pfN) pfN.style.width=Math.min(100,Math.round(totalNihongo/goalNihongo*100))+'%';
+  var glU=document.getElementById('goal-label-unko'); if(glU) glU.textContent='目標累計 '+goalUnko+'分（残り'+daysToUnko+'日×'+(S.studyGoals.unko||30)+'分）';
+  var glN=document.getElementById('goal-label-nihongo'); if(glN) glN.textContent='目標累計 '+goalNihongo+'分（残り'+daysToNihongo+'日×'+(S.studyGoals.nihongo||45)+'分）';
   var list=document.getElementById('study-log-list');
   if(list){
     if(!S.studyLogs.length){
@@ -906,30 +856,13 @@ function renderStudy(){
   }
 }
 
-function clearAIHistory(){
-  if(!confirm('AI相談の履歴をリセットしますか？')) return;
-  S.aiHistory=[];
-  save();
-  document.getElementById('ai-chat').innerHTML='';
-  addAIMsg('会話をリセットしました。また何でも相談してください！','ai');
-}
-
 function showToast(msg){
   var t=document.getElementById('toast');
-  t.textContent=msg;
-  t.classList.add('show');
+  t.textContent=msg; t.classList.add('show');
   setTimeout(function(){t.classList.remove('show');},2500);
 }
 
-// init AI history display
-(function(){
-  if(S.aiHistory&&S.aiHistory.length){
-    S.aiHistory.forEach(function(m){addAIMsg(m.content,m.role==='assistant'?'ai':'me');});
-  } else {
-    addAIMsg('こんにちは！トシケンの目標管理AIアシスタントやで。タスク提案・スケジュールのズレ診断・リカバリープランなど、なんでも相談してな。','ai');
-  }
-})();
-
+renderAIButtons();
 render();
 </script>
 </body>
