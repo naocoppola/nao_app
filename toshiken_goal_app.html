@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="トシケン目標">
+<title>トシケン 目標管理アプリ</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #eeecea;
+    --text: #1a1a18;
+    --text2: #6b6b66;
+    --text3: #9b9b96;
+    --border: rgba(0,0,0,0.10);
+    --border2: rgba(0,0,0,0.18);
+    --blue: #185FA5;
+    --blue-bg: #E6F1FB;
+    --green: #3B6D11;
+    --green-bg: #EAF3DE;
+    --red: #A32D2D;
+    --red-bg: #FCEBEB;
+    --amber: #854F0B;
+    --amber-bg: #FAEEDA;
+    --purple: #3C3489;
+    --purple-bg: #EEEDFE;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg2: #252523;
+      --bg3: #2e2e2b;
+      --text: #e8e6e0;
+      --text2: #a0a09a;
+      --text3: #6b6b66;
+      --border: rgba(255,255,255,0.10);
+      --border2: rgba(255,255,255,0.18);
+      --blue: #85B7EB;
+      --blue-bg: #0C2F52;
+      --green: #97C459;
+      --green-bg: #1A3508;
+      --red: #F09595;
+      --red-bg: #3D1010;
+      --amber: #EF9F27;
+      --amber-bg: #3A2100;
+      --purple: #AFA9EC;
+      --purple-bg: #1A1840;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
+  body { display: flex; flex-direction: column; max-width: 430px; margin: 0 auto; }
+
+  /* Nav */
+  .nav {
+    display: flex;
+    border-bottom: 0.5px solid var(--border);
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    flex-shrink: 0;
+  }
+  .nb {
+    flex: 1; padding: 10px 2px 8px; font-size: 10px; color: var(--text2);
+    background: none; border: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: color .15s;
+  }
+  .nb.on { color: var(--blue); }
+  .nb i { font-size: 20px; }
+
+  /* Screens */
+  .main { flex: 1; overflow-y: auto; padding: 14px 14px 80px; }
+  .sc { display: none; }
+  .sc.on { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 15px;
+    margin-bottom: 10px;
+  }
+  .clabel {
+    font-size: 10px; color: var(--text2); text-transform: uppercase;
+    letter-spacing: .06em; margin-bottom: 8px; font-weight: 600;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-block; font-size: 10px; padding: 2px 7px;
+    border-radius: 20px; font-weight: 600;
+  }
+  .bb { background: var(--blue-bg); color: var(--blue); }
+  .bg { background: var(--green-bg); color: var(--green); }
+  .br { background: var(--red-bg); color: var(--red); }
+  .ba { background: var(--amber-bg); color: var(--amber); }
+  .bgr { background: var(--bg3); color: var(--text2); }
+  .bp { background: var(--purple-bg); color: var(--purple); }
+
+  /* Stats */
+  .sg { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-bottom: 10px; }
+  .sc-card { background: var(--bg2); border-radius: var(--radius-sm); padding: 12px; }
+  .sc-num { font-size: 24px; font-weight: 600; color: var(--text); }
+  .sc-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* Progress */
+  .pbar { height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; margin-top: 5px; }
+  .pfill { height: 100%; border-radius: 3px; transition: width .4s; }
+
+  /* Tasks */
+  .titem {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 0; border-bottom: 0.5px solid var(--border);
+  }
+  .titem:last-child { border-bottom: none; }
+  .cb {
+    width: 22px; height: 22px; border: 1.5px solid var(--border2);
+    border-radius: 6px; flex-shrink: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; margin-top: 1px;
+    transition: all .15s;
+  }
+  .cb.ck { background: var(--green-bg); border-color: var(--green); }
+  .cb.ck i { color: var(--green); font-size: 14px; }
+  .tt { font-size: 13px; color: var(--text); line-height: 1.5; flex: 1; }
+  .tt.ck { color: var(--text3); text-decoration: line-through; }
+  .tmeta { font-size: 11px; color: var(--text2); margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+
+  /* Buttons */
+  button {
+    background: none; border: 0.5px solid var(--border2); border-radius: var(--radius-sm);
+    color: var(--text); cursor: pointer; font-family: inherit; font-size: 13px;
+    padding: 8px 14px; transition: background .15s, transform .1s;
+  }
+  button:active { transform: scale(0.97); background: var(--bg2); }
+  button.primary {
+    background: var(--blue-bg); color: var(--blue); border-color: transparent;
+    font-weight: 600;
+  }
+  button.danger { color: var(--red); border-color: transparent; }
+  .icon-btn { padding: 4px 6px; border-color: transparent; }
+
+  /* Inputs */
+  input[type=text], input[type=date], select, textarea {
+    width: 100%; padding: 9px 11px; font-size: 13px; font-family: inherit;
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text); outline: none;
+    transition: border-color .15s;
+  }
+  input[type=text]:focus, input[type=date]:focus, select:focus, textarea:focus {
+    border-color: var(--blue);
+  }
+  select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%23888' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+  input[type=range] { appearance: none; background: var(--bg3); height: 4px; border-radius: 2px; border: none; padding: 0; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--blue); }
+  textarea { resize: none; }
+
+  /* Add row */
+  .addrow { display: flex; gap: 7px; margin-top: 10px; }
+  .addrow input { flex: 1; }
+  .addrow button { padding: 9px 13px; flex-shrink: 0; }
+
+  /* Project rows */
+  .prow { padding: 11px 0; border-bottom: 0.5px solid var(--border); }
+  .prow:last-child { border-bottom: none; }
+  .pname { font-size: 13px; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
+  .psub { font-size: 11px; color: var(--text2); margin-top: 3px; }
+  .pct-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .pct-row input { flex: 1; }
+  .pct-row span { font-size: 12px; color: var(--text2); min-width: 32px; text-align: right; }
+
+  /* Countdown */
+  .countdown { display: flex; gap: 8px; margin-bottom: 10px; }
+  .cd-box { flex: 1; background: var(--bg2); border-radius: var(--radius-sm); padding: 11px; text-align: center; }
+  .cd-num { font-size: 22px; font-weight: 700; color: var(--text); }
+  .cd-lbl { font-size: 10px; color: var(--text2); margin-top: 3px; }
+  .cd-urgent { color: var(--red); }
+
+  /* AI chat */
+  .ai-msgs { display: flex; flex-direction: column; gap: 9px; margin-bottom: 10px; }
+  .amsg {
+    max-width: 92%; padding: 10px 13px;
+    border-radius: var(--radius); font-size: 13px; line-height: 1.6;
+  }
+  .amsg.ai { background: var(--bg2); color: var(--text); border-radius: 4px var(--radius) var(--radius) var(--radius); }
+  .amsg.me { background: var(--blue-bg); color: var(--blue); align-self: flex-end; border-radius: var(--radius) 4px var(--radius) var(--radius); }
+  .airow { display: flex; gap: 7px; align-items: flex-end; }
+  .airow textarea { flex: 1; height: 40px; max-height: 100px; }
+  .airow button { height: 40px; padding: 0 14px; flex-shrink: 0; }
+  .qbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .qbtns button { font-size: 11px; padding: 6px 10px; }
+
+  /* Reflect */
+  .ritem { padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .ritem:last-child { border-bottom: none; }
+  .rq { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .ritem textarea { height: 58px; font-size: 12px; }
+  .rhist-entry { padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+  .rhist-entry:last-child { border-bottom: none; }
+
+  /* Modal */
+  .overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.5); z-index: 200;
+    align-items: flex-end; justify-content: center;
+  }
+  .overlay.on { display: flex; }
+  .modal {
+    background: var(--bg); border-radius: var(--radius) var(--radius) 0 0;
+    padding: 20px 18px 36px; width: 100%; max-width: 430px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-handle { width: 36px; height: 4px; background: var(--bg3); border-radius: 2px; margin: 0 auto 16px; }
+  .modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
+  .modal label { font-size: 11px; color: var(--text2); display: block; margin-bottom: 4px; margin-top: 10px; }
+  .mbtns { display: flex; gap: 8px; margin-top: 16px; }
+  .mbtns button { flex: 1; padding: 10px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 10px 20px;
+    border-radius: 20px; font-size: 13px; opacity: 0;
+    transition: opacity .3s; pointer-events: none; z-index: 300; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Warn banner */
+  .warn-banner {
+    background: var(--amber-bg); color: var(--amber);
+    border-radius: var(--radius-sm); padding: 9px 12px;
+    font-size: 12px; margin-bottom: 10px; display: none;
+  }
+  .warn-banner.on { display: block; }
+
+  /* Section heading */
+  .sh { font-size: 13px; font-weight: 600; color: var(--text); margin: 12px 0 7px; }
+
+  /* Top row buttons */
+  .top-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  .top-row button { font-size: 12px; padding: 6px 12px; }
+
+  /* Sync btn */
+  .sync-btn-wrap { text-align: center; margin-top: 6px; }
+  .sync-btn-wrap button { font-size: 12px; padding: 8px 16px; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <button class="nb on" onclick="go('home')" id="nb-home">
+    <i class="ti ti-home"></i><span>ホーム</span>
+  </button>
+  <button class="nb" onclick="go('tasks')" id="nb-tasks">
+    <i class="ti ti-check"></i><span>タスク</span>
+  </button>
+  <button class="nb" onclick="go('projects')" id="nb-projects">
+    <i class="ti ti-chart-bar"></i><span>目標</span>
+  </button>
+  <button class="nb" onclick="go('reflect')" id="nb-reflect">
+    <i class="ti ti-notes"></i><span>振り返り</span>
+  </button>
+  <button class="nb" onclick="go('ai')" id="nb-ai">
+    <i class="ti ti-star"></i><span>AI相談</span>
+  </button>
+</nav>
+
+<div class="main">
+
+  <!-- ホーム -->
+  <div class="sc on" id="sc-home">
+    <div id="home-countdown"></div>
+    <div class="sg" id="home-stats"></div>
+    <div class="card">
+      <div class="clabel">今日の3タスク</div>
+      <div id="home-tasks"></div>
+    </div>
+    <div class="card">
+      <div class="clabel">今月のテーマ</div>
+      <div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px;" id="home-theme"></div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.6;" id="home-theme-sub"></div>
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:3px;">
+          <span>今日の達成率</span><span id="home-pct">0%</span>
+        </div>
+        <div class="pbar"><div class="pfill" id="home-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="clabel">プロジェクト進捗</div>
+      <div id="home-projects"></div>
+    </div>
+    <div style="text-align:center;margin-top:12px;">
+      <button onclick="go('ai');aiScheduleSync();" style="font-size:12px;padding:8px 16px;">
+        <i class="ti ti-refresh" style="font-size:14px;vertical-align:-2px;margin-right:4px;"></i>AIにスケジュールを診断してもらう
+      </button>
+    </div>
+  </div>
+
+  <!-- タスク -->
+  <div class="sc" id="sc-tasks">
+    <div class="warn-banner" id="warn-banner">今日は5個になったため、明日リストに追加しました。</div>
+    <div class="card">
+      <div class="clabel">今日のタスク（最大5個）</div>
+      <div id="all-tasks"></div>
+      <div class="addrow">
+        <input type="text" id="new-task" placeholder="タスクを追加..." onkeydown="if(event.key==='Enter')addTask()">
+        <button onclick="addTask()"><i class="ti ti-plus"></i></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="clabel">明日リスト（後回しOK）</div>
+      <div id="tom-tasks"></div>
+    </div>
+  </div>
+
+  <!-- 目標 -->
+  <div class="sc" id="sc-projects">
+    <div class="top-row">
+      <button onclick="openProjModal()"><i class="ti ti-plus" style="font-size:13px;vertical-align:-1px;"></i> 目標を追加</button>
+    </div>
+    <div class="card">
+      <div class="clabel">会社プロジェクト</div>
+      <div id="proj-company"></div>
+    </div>
+    <div class="card">
+      <div class="clabel">個人目標・資格</div>
+      <div id="proj-personal"></div>
+    </div>
+    <div class="sync-btn-wrap">
+      <button onclick="go('ai');aiScheduleSync();">AIにスケジュールのズレを診断してもらう ↗</button>
+    </div>
+  </div>
+
+  <!-- 振り返り -->
+  <div class="sc" id="sc-reflect">
+    <div class="card">
+      <div class="clabel">週次振り返り</div>
+      <div id="reflect-form"></div>
+      <button class="primary" style="width:100%;margin-top:12px;padding:10px;" onclick="saveReflect()">保存する</button>
+    </div>
+    <div class="card">
+      <div class="clabel">過去の振り返り</div>
+      <div id="reflect-history"></div>
+    </div>
+  </div>
+
+  <!-- AI相談 -->
+  <div class="sc" id="sc-ai">
+    <div class="card" style="padding:13px;">
+      <div class="ai-msgs" id="ai-chat"></div>
+      <div class="airow">
+        <textarea id="ai-in" placeholder="例：今週のタスクを提案して" oninput="autoH(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();doAI();}"></textarea>
+        <button onclick="doAI()"><i class="ti ti-arrow-right"></i></button>
+      </div>
+    </div>
+    <div class="qbtns">
+      <button onclick="q('今週やるべき3つのタスクを提案して')">今週のタスク提案 ↗</button>
+      <button onclick="q('修理マニュアルが遅れています。リカバリープランは？')">マニュアル遅延 ↗</button>
+      <button onclick="q('運行管理者試験まで残り日数で合格できるか診断して')">試験診断 ↗</button>
+      <button onclick="q('全プロジェクトの優先順位を見直してほしい')">優先度見直し ↗</button>
+    </div>
+    <div style="text-align:center;margin-top:10px;">
+      <button onclick="clearAIHistory()" style="font-size:11px;padding:5px 10px;color:var(--text2);">会話をリセット</button>
+    </div>
+  </div>
+</div>
+
+<!-- 目標モーダル -->
+<div class="overlay" id="proj-modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3 id="modal-title">目標を追加</h3>
+    <label>目標名</label>
+    <input type="text" id="m-name" placeholder="例：修理マニュアル完成">
+    <label>種別</label>
+    <select id="m-type">
+      <option value="company">会社プロジェクト</option>
+      <option value="personal">個人目標・資格</option>
+    </select>
+    <label>締め切り</label>
+    <input type="date" id="m-deadline">
+    <label>進捗 <span id="m-pct-lbl">0%</span></label>
+    <input type="range" id="m-pct" min="0" max="100" value="0" step="1" oninput="document.getElementById('m-pct-lbl').textContent=this.value+'%'">
+    <label>バッジ色</label>
+    <select id="m-badge">
+      <option value="ba">オレンジ（マニュアル系）</option>
+      <option value="bb">ブルー（DX・アプリ系）</option>
+      <option value="bg">グリーン（収益系）</option>
+      <option value="br">レッド（試験・資格系）</option>
+      <option value="bgr">グレー（その他）</option>
+      <option value="bp">パープル（AI・先端系）</option>
+    </select>
+    <div class="mbtns">
+      <button onclick="closeModal()">キャンセル</button>
+      <button class="primary" onclick="saveProj()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+var STORE_KEY = 'toshiken_v2';
+var API_KEY = ''; // ← ここにAnthropicのAPIキーを入れてください
+var editProjId = null;
+
+var DEF = {
+  tasks:[
+    {id:1,text:'勤怠アプリの運用ルールを社員に説明する',done:false,today:true,badge:'勤怠',bc:'bb'},
+    {id:2,text:'修理マニュアルの目次を1枚紙にまとめる',done:false,today:true,badge:'マニュアル',bc:'ba'},
+    {id:3,text:'運行管理者：改善基準告示を1章読む',done:false,today:true,badge:'資格',bc:'br'},
+    {id:4,text:'社長にロードマップを3分で説明する',done:false,today:false,badge:'社内',bc:'bgr'},
+    {id:5,text:'請求書フローの現状確認',done:false,today:false,badge:'経理',bc:'bgr'},
+  ],
+  projects:[
+    {id:1,name:'修理マニュアル完成',type:'company',deadline:'2026-08-31',pct:10,badge:'ba'},
+    {id:2,name:'勤怠アプリ本番運用',type:'company',deadline:'2026-10-31',pct:20,badge:'bb'},
+    {id:3,name:'リース管理オンライン化',type:'company',deadline:'2026-09-30',pct:5,badge:'bg'},
+    {id:4,name:'請求書・経理自動化',type:'company',deadline:'2026-12-31',pct:0,badge:'bgr'},
+    {id:5,name:'工場内液晶パネル設置',type:'company',deadline:'2026-12-31',pct:0,badge:'bp'},
+    {id:6,name:'運行管理者試験合格',type:'personal',deadline:'2026-09-15',pct:15,badge:'br'},
+    {id:7,name:'日本語教師試験合格',type:'personal',deadline:'2026-11-10',pct:0,badge:'ba'},
+  ],
+  reflections:[],
+  nextId:20,
+  nextProjId:10,
+  monthTheme:'土台を固める月',
+  monthSub:'勤怠アプリ試験運用・修理マニュアル目次確定',
+  aiHistory:[],
+  currentReflect:{},
+};
+
+function load(){
+  try{
+    var s = localStorage.getItem(STORE_KEY);
+    if(s) return Object.assign({},DEF,JSON.parse(s));
+  }catch(e){}
+  return JSON.parse(JSON.stringify(DEF));
+}
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){}
+}
+var S = load();
+
+function go(id){
+  document.querySelectorAll('.sc').forEach(function(s){s.classList.remove('on');});
+  document.querySelectorAll('.nb').forEach(function(b){b.classList.remove('on');});
+  document.getElementById('sc-'+id).classList.add('on');
+  document.getElementById('nb-'+id).classList.add('on');
+  render();
+}
+
+function daysUntil(ds){
+  if(!ds) return null;
+  var d = new Date(ds);
+  var n = new Date();
+  n.setHours(0,0,0,0);
+  return Math.ceil((d-n)/(864e5));
+}
+function fmtDeadline(ds){
+  var d = daysUntil(ds);
+  if(d===null) return '未設定';
+  if(d<0) return '期限切れ';
+  if(d===0) return '今日！';
+  if(d<=7) return d+'日後（まもなく）';
+  return d+'日後';
+}
+function barColor(pct){
+  if(pct>=70) return '#3B6D11';
+  if(pct>=30) return '#185FA5';
+  return '#A32D2D';
+}
+
+function render(){
+  var today = S.tasks.filter(function(t){return t.today;});
+  var done = today.filter(function(t){return t.done;}).length;
+  var rem = today.filter(function(t){return !t.done;}).length;
+  var pct = today.length ? Math.round(done/today.length*100) : 0;
+
+  // stats
+  var hs = document.getElementById('home-stats');
+  if(hs) hs.innerHTML='<div class="sc-card"><div class="sc-num">'+done+'</div><div class="sc-lbl">今日できたこと</div></div><div class="sc-card"><div class="sc-num">'+rem+'</div><div class="sc-lbl">残りタスク</div></div>';
+
+  // countdown
+  var cd = document.getElementById('home-countdown');
+  if(cd){
+    var exams = S.projects.filter(function(p){return p.type==='personal';});
+    if(exams.length){
+      var html='<div class="countdown">';
+      exams.slice(0,2).forEach(function(e){
+        var d = daysUntil(e.deadline);
+        var urgent = d!==null && d<=30 ? ' cd-urgent' : '';
+        html+='<div class="cd-box"><div class="cd-num'+urgent+'">'+(d===null?'?':d>=0?d:'終了')+'</div><div class="cd-lbl">'+e.name.replace('合格','').replace('試験','試験まで')+'</div></div>';
+      });
+      html+='</div>';
+      cd.innerHTML=html;
+    }
+  }
+
+  // home tasks
+  var ht=document.getElementById('home-tasks');
+  if(ht) ht.innerHTML=today.slice(0,3).map(taskHTML).join('')||'<div style="font-size:13px;color:var(--text2);padding:8px 0;">タスクがありません</div>';
+
+  // theme
+  var th=document.getElementById('home-theme');
+  if(th) th.textContent=S.monthTheme||'';
+  var ts=document.getElementById('home-theme-sub');
+  if(ts) ts.textContent=S.monthSub||'';
+  var hp=document.getElementById('home-pct');
+  if(hp) hp.textContent=pct+'%';
+  var hb=document.getElementById('home-bar');
+  if(hb){hb.style.width=pct+'%';hb.style.background=barColor(pct);}
+
+  // home projects
+  var hp2=document.getElementById('home-projects');
+  if(hp2){
+    var sorted=S.projects.slice().sort(function(a,b){return new Date(a.deadline)-new Date(b.deadline);});
+    hp2.innerHTML=sorted.slice(0,4).map(projRowHTML).join('');
+  }
+
+  // all tasks
+  var at=document.getElementById('all-tasks');
+  if(at) at.innerHTML=today.map(taskHTML).join('')||'<div style="font-size:13px;color:var(--text2);padding:8px 0;">なし</div>';
+
+  var tt=document.getElementById('tom-tasks');
+  if(tt){
+    var tom=S.tasks.filter(function(t){return !t.today;});
+    tt.innerHTML=tom.map(function(t){return taskHTML(t,true);}).join('')||'<div style="font-size:13px;color:var(--text2);padding:8px 0;">なし</div>';
+  }
+
+  // projects
+  var pc=document.getElementById('proj-company');
+  if(pc){
+    var co=S.projects.filter(function(p){return p.type==='company';});
+    pc.innerHTML=co.map(projEditHTML).join('')||'<div style="font-size:13px;color:var(--text2);">なし</div>';
+  }
+  var pp=document.getElementById('proj-personal');
+  if(pp){
+    var pe=S.projects.filter(function(p){return p.type==='personal';});
+    pp.innerHTML=pe.map(projEditHTML).join('')||'<div style="font-size:13px;color:var(--text2);">なし</div>';
+  }
+
+  // reflect form
+  var rf=document.getElementById('reflect-form');
+  if(rf){
+    var qs=[
+      {k:'good',q:'今週できたこと（小さなことでもOK）'},
+      {k:'bad',q:'できなかったこと・その原因'},
+      {k:'next',q:'来週やること（3つだけ）'},
+      {k:'energy',q:'体調・気力（10点満点で何点？）'},
+    ];
+    rf.innerHTML=qs.map(function(item){
+      var saved=S.currentReflect&&S.currentReflect[item.k]?S.currentReflect[item.k]:'';
+      return '<div class="ritem"><div class="rq">'+item.q+'</div><textarea id="rf-'+item.k+'" oninput="draftReflect(\''+item.k+'\',this.value)">'+saved+'</textarea></div>';
+    }).join('');
+  }
+
+  // reflect history
+  var rh=document.getElementById('reflect-history');
+  if(rh){
+    if(!S.reflections||!S.reflections.length){
+      rh.innerHTML='<div style="font-size:13px;color:var(--text2);">まだ記録がありません</div>';
+    } else {
+      rh.innerHTML=S.reflections.slice().reverse().slice(0,5).map(function(r){
+        return '<div class="rhist-entry"><div style="font-size:11px;color:var(--text2);margin-bottom:4px;">'+r.date+'</div>'+(r.good?'<div style="font-size:12px;color:var(--text);margin-bottom:2px;">✓ '+r.good+'</div>':'')+(r.next?'<div style="font-size:12px;color:var(--text2);">→ 来週：'+r.next+'</div>':'')+'</div>';
+      }).join('');
+    }
+  }
+}
+
+function taskHTML(t, isTom){
+  var del=isTom?'<button class="icon-btn danger" onclick="delTask('+t.id+')" aria-label="削除"><i class="ti ti-trash" style="font-size:16px;"></i></button>':'';
+  var moveTo=!isTom?'<button class="icon-btn" onclick="moveToTom('+t.id+')" aria-label="明日へ" style="color:var(--text2);"><i class="ti ti-arrow-down" style="font-size:14px;"></i></button>':'<button class="icon-btn" onclick="moveToToday('+t.id+')" aria-label="今日へ" style="color:var(--text2);"><i class="ti ti-arrow-up" style="font-size:14px;"></i></button>';
+  return '<div class="titem"><div class="cb'+(t.done?' ck':'')+'" onclick="toggleTask('+t.id+')" role="checkbox" aria-checked="'+t.done+'">'+(t.done?'<i class="ti ti-check"></i>':'')+'</div><div style="flex:1;min-width:0;"><div class="tt'+(t.done?' ck':'')+'">'+esc(t.text)+'</div><div class="tmeta"><span class="badge '+(t.bc||'bgr')+'">'+esc(t.badge)+'</span></div></div><div style="display:flex;gap:2px;">'+moveTo+del+'</div></div>';
+}
+
+function projRowHTML(p){
+  var d=daysUntil(p.deadline);
+  var urgent=d!==null&&d<=14?' style="color:var(--red);"':'';
+  return '<div class="prow"><div class="pname"><span>'+esc(p.name)+'</span><span class="badge '+(p.badge||'bgr')+'">'+p.pct+'%</span></div><div class="psub"'+urgent+'>締切：'+fmtDeadline(p.deadline)+'</div><div class="pbar"><div class="pfill" style="width:'+p.pct+'%;background:'+barColor(p.pct)+';"></div></div></div>';
+}
+
+function projEditHTML(p){
+  return '<div class="prow"><div class="pname"><span>'+esc(p.name)+'</span><span><button class="icon-btn" onclick="openProjModal('+p.id+')" aria-label="編集"><i class="ti ti-edit" style="font-size:16px;"></i></button><button class="icon-btn danger" onclick="delProj('+p.id+')" aria-label="削除"><i class="ti ti-trash" style="font-size:16px;"></i></button></span></div><div class="psub">締切：'+(p.deadline||'未設定')+'　'+fmtDeadline(p.deadline)+'</div><div class="pct-row"><input type="range" min="0" max="100" step="1" value="'+p.pct+'" oninput="updateProjPct('+p.id+',this.value)"><span id="pp-'+p.id+'">'+p.pct+'%</span></div><div class="pbar"><div class="pfill" id="pf-'+p.id+'" style="width:'+p.pct+'%;background:'+barColor(p.pct)+';"></div></div></div>';
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function toggleTask(id){
+  S.tasks=S.tasks.map(function(t){return t.id===id?Object.assign({},t,{done:!t.done}):t;});
+  save(); render();
+}
+function delTask(id){
+  S.tasks=S.tasks.filter(function(t){return t.id!==id;});
+  save(); render();
+}
+function moveToTom(id){
+  S.tasks=S.tasks.map(function(t){return t.id===id?Object.assign({},t,{today:false}):t;});
+  save(); render();
+}
+function moveToToday(id){
+  var cnt=S.tasks.filter(function(t){return t.today&&!t.done;}).length;
+  if(cnt>=5){showToast('今日のタスクが5個あります。完了してから移動してください。');return;}
+  S.tasks=S.tasks.map(function(t){return t.id===id?Object.assign({},t,{today:true}):t;});
+  save(); render();
+}
+function addTask(){
+  var inp=document.getElementById('new-task');
+  var txt=inp.value.trim();
+  if(!txt) return;
+  var cnt=S.tasks.filter(function(t){return t.today&&!t.done;}).length;
+  var isToday=cnt<5;
+  S.tasks.push({id:S.nextId++,text:txt,done:false,today:isToday,badge:'その他',bc:'bgr'});
+  inp.value='';
+  save(); render();
+  if(!isToday){
+    var w=document.getElementById('warn-banner');
+    w.classList.add('on');
+    setTimeout(function(){w.classList.remove('on');},3000);
+  }
+}
+
+function openProjModal(id){
+  editProjId=id||null;
+  if(id){
+    var p=S.projects.find(function(x){return x.id===id;});
+    if(p){
+      document.getElementById('modal-title').textContent='目標を編集';
+      document.getElementById('m-name').value=p.name;
+      document.getElementById('m-type').value=p.type;
+      document.getElementById('m-deadline').value=p.deadline||'';
+      document.getElementById('m-pct').value=p.pct;
+      document.getElementById('m-pct-lbl').textContent=p.pct+'%';
+      document.getElementById('m-badge').value=p.badge||'bgr';
+    }
+  } else {
+    document.getElementById('modal-title').textContent='目標を追加';
+    document.getElementById('m-name').value='';
+    document.getElementById('m-type').value='company';
+    document.getElementById('m-deadline').value='';
+    document.getElementById('m-pct').value=0;
+    document.getElementById('m-pct-lbl').textContent='0%';
+    document.getElementById('m-badge').value='bb';
+  }
+  document.getElementById('proj-modal').classList.add('on');
+}
+function closeModal(){ document.getElementById('proj-modal').classList.remove('on'); }
+function saveProj(){
+  var name=document.getElementById('m-name').value.trim();
+  if(!name){showToast('目標名を入力してください');return;}
+  var obj={
+    id:editProjId||S.nextProjId++,
+    name:name,
+    type:document.getElementById('m-type').value,
+    deadline:document.getElementById('m-deadline').value,
+    pct:parseInt(document.getElementById('m-pct').value)||0,
+    badge:document.getElementById('m-badge').value,
+  };
+  if(editProjId){
+    S.projects=S.projects.map(function(p){return p.id===editProjId?obj:p;});
+    showToast('目標を更新しました');
+  } else {
+    S.projects.push(obj);
+    showToast('目標を追加しました');
+  }
+  closeModal(); save(); render();
+}
+function delProj(id){
+  if(!confirm('この目標を削除しますか？')) return;
+  S.projects=S.projects.filter(function(p){return p.id!==id;});
+  save(); render(); showToast('削除しました');
+}
+function updateProjPct(id,val){
+  S.projects=S.projects.map(function(p){return p.id===id?Object.assign({},p,{pct:parseInt(val)}):p;});
+  var lbl=document.getElementById('pp-'+id);
+  if(lbl) lbl.textContent=val+'%';
+  var fill=document.getElementById('pf-'+id);
+  if(fill){fill.style.width=val+'%';fill.style.background=barColor(parseInt(val));}
+  save();
+}
+
+function draftReflect(k,v){
+  if(!S.currentReflect) S.currentReflect={};
+  S.currentReflect[k]=v; save();
+}
+function saveReflect(){
+  var ks=['good','bad','next','energy'];
+  var rec={date:new Date().toLocaleDateString('ja-JP')};
+  ks.forEach(function(k){var el=document.getElementById('rf-'+k);if(el)rec[k]=el.value;});
+  if(!S.reflections) S.reflections=[];
+  S.reflections.push(rec);
+  S.currentReflect={};
+  save(); render(); showToast('振り返りを保存しました！');
+}
+
+function autoH(el){
+  el.style.height='40px';
+  el.style.height=Math.min(el.scrollHeight,100)+'px';
+}
+
+function buildContext(){
+  var proj=S.projects.map(function(p){
+    var d=daysUntil(p.deadline);
+    return p.name+'（進捗'+p.pct+'%・残り'+(d!==null?d+'日':'不明')+'）';
+  }).join('、');
+  return 'あなたはトシケン・サービス（建設機械アタッチメント修理・リース、従業員10名以下）のDX・HR担当チャッピーの専属AIアシスタントです。現在の目標：'+proj+'。1日最大5タスク、同時進行3プロジェクトまでのルールがあります。関西弁で親しみやすく、具体的かつ簡潔に（200〜300文字）答えてください。';
+}
+
+function addAIMsg(text,who){
+  var chat=document.getElementById('ai-chat');
+  var d=document.createElement('div');
+  d.className='amsg '+(who==='ai'?'ai':'me');
+  d.textContent=text;
+  chat.appendChild(d);
+  chat.scrollTop=chat.scrollHeight;
+  return d;
+}
+
+function doAI(){
+  var inp=document.getElementById('ai-in');
+  var txt=inp.value.trim();
+  if(!txt) return;
+  inp.value=''; inp.style.height='40px';
+  addAIMsg(txt,'me');
+  var typing=addAIMsg('考えてます…','ai');
+  if(!S.aiHistory) S.aiHistory=[];
+  S.aiHistory.push({role:'user',content:txt});
+
+  var headers={'Content-Type':'application/json'};
+  if(API_KEY) headers['x-api-key']=API_KEY;
+
+  fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:headers,
+    body:JSON.stringify({
+      model:'claude-sonnet-4-6',
+      max_tokens:600,
+      system:buildContext(),
+      messages:S.aiHistory.slice(-10),
+    })
+  }).then(function(r){return r.json();}).then(function(d){
+    var reply=d.content&&d.content[0]?d.content[0].text:'エラーが発生しました。';
+    typing.textContent=reply;
+    S.aiHistory.push({role:'assistant',content:reply});
+    save();
+  }).catch(function(){
+    typing.textContent='通信エラーが発生しました。もう一度試してください。';
+  });
+}
+
+function q(text){
+  document.getElementById('ai-in').value=text;
+  doAI();
+}
+
+function aiScheduleSync(){
+  var proj=S.projects.map(function(p){
+    var d=daysUntil(p.deadline);
+    return p.name+'（進捗'+p.pct+'%・残り'+(d!==null?d+'日':'不明')+'）';
+  }).join('、');
+  q('全プロジェクトのスケジュールと進捗のズレを診断してください。'+proj+'。遅れているものを特定し、優先度の見直しと具体的なリカバリープランを提案してください。');
+}
+
+function clearAIHistory(){
+  if(!confirm('AI相談の履歴をリセットしますか？')) return;
+  S.aiHistory=[];
+  save();
+  document.getElementById('ai-chat').innerHTML='';
+  addAIMsg('会話をリセットしました。また何でも相談してください！','ai');
+}
+
+function showToast(msg){
+  var t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');},2500);
+}
+
+// init AI history display
+(function(){
+  if(S.aiHistory&&S.aiHistory.length){
+    S.aiHistory.forEach(function(m){addAIMsg(m.content,m.role==='assistant'?'ai':'me');});
+  } else {
+    addAIMsg('こんにちは！トシケンの目標管理AIアシスタントやで。タスク提案・スケジュールのズレ診断・リカバリープランなど、なんでも相談してな。','ai');
+  }
+})();
+
+render();
+</script>
+</body>
+</html>
