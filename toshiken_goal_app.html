@@ -268,6 +268,9 @@
   <button class="nb" onclick="go('reflect')" id="nb-reflect">
     <i class="ti ti-notes"></i><span>振り返り</span>
   </button>
+  <button class="nb" onclick="go('study')" id="nb-study">
+    <i class="ti ti-school"></i><span>勉強</span>
+  </button>
   <button class="nb" onclick="go('ai')" id="nb-ai">
     <i class="ti ti-star"></i><span>AI相談</span>
   </button>
@@ -353,6 +356,60 @@
     </div>
   </div>
 
+  <!-- 勉強ログ -->
+  <div class="sc" id="sc-study">
+    <div class="card">
+      <div class="clabel">目標時間の設定</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+        <div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:4px;">運行管理者（分/日）</div>
+          <input type="number" id="goal-unko" min="0" max="300" placeholder="例：30" oninput="saveStudyGoal()">
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:4px;">日本語教員（分/日）</div>
+          <input type="number" id="goal-nihongo" min="0" max="300" placeholder="例：45" oninput="saveStudyGoal()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="clabel">今日の勉強を記録する</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:4px;">試験</div>
+      <select id="log-subject">
+        <option value="unko">運行管理者</option>
+        <option value="nihongo">日本語教員</option>
+      </select>
+      <div style="font-size:12px;color:var(--text2);margin:8px 0 4px;">勉強時間（分）</div>
+      <input type="number" id="log-minutes" min="1" max="300" placeholder="例：30">
+      <div style="font-size:12px;color:var(--text2);margin:8px 0 4px;">勉強した内容</div>
+      <textarea id="log-content" style="height:70px;" placeholder="例：改善基準告示の第3章を読んだ。連続運転時間の問題を10問解いた。"></textarea>
+      <button class="primary" style="width:100%;margin-top:10px;padding:10px;" onclick="addStudyLog()">記録する</button>
+    </div>
+
+    <div class="card">
+      <div class="clabel">累計勉強時間</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:4px;">
+        <div class="sc-card">
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">運行管理者</div>
+          <div style="font-size:20px;font-weight:700;color:var(--text);" id="total-unko">0分</div>
+          <div class="pbar" style="margin-top:6px;"><div class="pfill" id="pf-unko" style="width:0%;background:#A32D2D;"></div></div>
+          <div style="font-size:10px;color:var(--text2);margin-top:3px;" id="goal-label-unko">目標未設定</div>
+        </div>
+        <div class="sc-card">
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">日本語教員</div>
+          <div style="font-size:20px;font-weight:700;color:var(--text);" id="total-nihongo">0分</div>
+          <div class="pbar" style="margin-top:6px;"><div class="pfill" id="pf-nihongo" style="width:0%;background:#854F0B;"></div></div>
+          <div style="font-size:10px;color:var(--text2);margin-top:3px;" id="goal-label-nihongo">目標未設定</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="clabel">勉強ログ</div>
+      <div id="study-log-list"></div>
+    </div>
+  </div>
+
   <!-- AI相談 -->
   <div class="sc" id="sc-ai">
     <div class="card" style="padding:13px;">
@@ -423,9 +480,9 @@ var DEF = {
     {id:5,text:'勤怠アプリの最終確認を社員と一緒にやる',done:false,today:false,badge:'勤怠',bc:'bb'},
   ],
   projects:[
-  　{id:3,name:'請求書・経理自動化',type:'company',deadline:'2026-12-31',pct:0,badge:'bgr'},
     {id:1,name:'修理ミス削減・修理マニュアル完成',type:'company',deadline:'2026-08-31',pct:0,badge:'ba'},
     {id:2,name:'リース管理オンライン化',type:'company',deadline:'2026-09-30',pct:0,badge:'bg'},
+    {id:3,name:'請求書・経理自動化',type:'company',deadline:'2026-12-31',pct:0,badge:'bgr'},
     {id:4,name:'勤怠アプリ本番運用',type:'company',deadline:'2026-09-30',pct:95,badge:'bb'},
     {id:5,name:'工場内液晶パネル設置',type:'company',deadline:'2026-12-31',pct:0,badge:'bp'},
     {id:6,name:'運行管理者試験合格',type:'personal',deadline:'2026-09-06',pct:15,badge:'br'},
@@ -434,10 +491,12 @@ var DEF = {
   reflections:[],
   nextId:20,
   nextProjId:10,
-  monthTheme:'自動化を推進する月',
+  monthTheme:'修理ミスをなくす月',
   monthSub:'修理マニュアル着手・リース管理オンライン化の設計開始',
   aiHistory:[],
   currentReflect:{},
+  studyLogs:[],
+  studyGoals:{unko:30, nihongo:45},
 };
 
 function load(){
@@ -457,7 +516,8 @@ function go(id){
   document.querySelectorAll('.nb').forEach(function(b){b.classList.remove('on');});
   document.getElementById('sc-'+id).classList.add('on');
   document.getElementById('nb-'+id).classList.add('on');
-  render();
+  if(id==='study') renderStudy();
+  else render();
 }
 
 function daysUntil(ds){
@@ -769,6 +829,81 @@ function aiScheduleSync(){
     return p.name+'（進捗'+p.pct+'%・残り'+(d!==null?d+'日':'不明')+'）';
   }).join('、');
   q('全プロジェクトのスケジュールと進捗のズレを診断してください。'+proj+'。遅れているものを特定し、優先度の見直しと具体的なリカバリープランを提案してください。');
+}
+
+function saveStudyGoal(){
+  var u=document.getElementById('goal-unko');
+  var n=document.getElementById('goal-nihongo');
+  if(!S.studyGoals) S.studyGoals={};
+  if(u&&u.value) S.studyGoals.unko=parseInt(u.value);
+  if(n&&n.value) S.studyGoals.nihongo=parseInt(n.value);
+  save(); renderStudy();
+}
+
+function addStudyLog(){
+  var subj=document.getElementById('log-subject').value;
+  var mins=parseInt(document.getElementById('log-minutes').value);
+  var content=document.getElementById('log-content').value.trim();
+  if(!mins||mins<=0){showToast('時間を入力してください');return;}
+  if(!content){showToast('勉強内容を入力してください');return;}
+  if(!S.studyLogs) S.studyLogs=[];
+  S.studyLogs.push({
+    id:Date.now(),
+    subject:subj,
+    minutes:mins,
+    content:content,
+    date:new Date().toLocaleDateString('ja-JP'),
+  });
+  document.getElementById('log-minutes').value='';
+  document.getElementById('log-content').value='';
+  save(); renderStudy();
+  showToast('記録しました！');
+}
+
+function renderStudy(){
+  if(!S.studyGoals) S.studyGoals={unko:30,nihongo:45};
+  if(!S.studyLogs) S.studyLogs=[];
+
+  var gu=document.getElementById('goal-unko');
+  var gn=document.getElementById('goal-nihongo');
+  if(gu&&!gu.value&&S.studyGoals.unko) gu.value=S.studyGoals.unko;
+  if(gn&&!gn.value&&S.studyGoals.nihongo) gn.value=S.studyGoals.nihongo;
+
+  var totalUnko=S.studyLogs.filter(function(l){return l.subject==='unko';}).reduce(function(s,l){return s+l.minutes;},0);
+  var totalNihongo=S.studyLogs.filter(function(l){return l.subject==='nihongo';}).reduce(function(s,l){return s+l.minutes;},0);
+
+  var tu=document.getElementById('total-unko');
+  var tn=document.getElementById('total-nihongo');
+  if(tu) tu.textContent=totalUnko+'分';
+  if(tn) tn.textContent=totalNihongo+'分';
+
+  var daysToUnko=daysUntil('2026-09-06')||1;
+  var daysToNihongo=daysUntil('2026-11-08')||1;
+  var goalUnko=(S.studyGoals.unko||30)*daysToUnko;
+  var goalNihongo=(S.studyGoals.nihongo||45)*daysToNihongo;
+
+  var pfU=document.getElementById('pf-unko');
+  var pfN=document.getElementById('pf-nihongo');
+  if(pfU) pfU.style.width=Math.min(100,Math.round(totalUnko/goalUnko*100))+'%';
+  if(pfN) pfN.style.width=Math.min(100,Math.round(totalNihongo/goalNihongo*100))+'%';
+
+  var glU=document.getElementById('goal-label-unko');
+  var glN=document.getElementById('goal-label-nihongo');
+  if(glU) glU.textContent='目標累計 '+goalUnko+'分（残り'+daysToUnko+'日×'+(S.studyGoals.unko||30)+'分）';
+  if(glN) glN.textContent='目標累計 '+goalNihongo+'分（残り'+daysToNihongo+'日×'+(S.studyGoals.nihongo||45)+'分）';
+
+  var list=document.getElementById('study-log-list');
+  if(list){
+    if(!S.studyLogs.length){
+      list.innerHTML='<div style="font-size:13px;color:var(--text2);padding:8px 0;">まだ記録がありません</div>';
+    } else {
+      list.innerHTML=S.studyLogs.slice().reverse().map(function(l){
+        var label=l.subject==='unko'?'運行管理者':'日本語教員';
+        var bc=l.subject==='unko'?'br':'ba';
+        return '<div style="padding:10px 0;border-bottom:0.5px solid var(--border);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span class="badge '+bc+'">'+label+'</span><span style="font-size:11px;color:var(--text2);">'+l.date+'　'+l.minutes+'分</span></div><div style="font-size:12px;color:var(--text);line-height:1.6;">'+esc(l.content)+'</div></div>';
+      }).join('');
+    }
+  }
 }
 
 function clearAIHistory(){
